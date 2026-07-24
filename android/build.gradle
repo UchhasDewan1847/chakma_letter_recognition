@@ -1,16 +1,6 @@
-buildscript {
-    ext.kotlin_version = '1.8.22'
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath 'com.android.tools.build:gradle:8.1.4'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-    }
-}
-
+// The buildscript {} block (AGP/Kotlin classpaths) moved to settings.gradle's
+// declarative plugins {} block as part of the flutter-gradle-plugin-apply
+// migration — see settings.gradle.
 allprojects {
     repositories {
         google()

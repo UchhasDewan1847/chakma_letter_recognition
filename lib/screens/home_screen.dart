@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/letter_category.dart';
+import '../services/activity_store.dart';
 import '../services/progress_store.dart';
 import '../widgets/app_background.dart';
 import 'instructions_screen.dart';
 import 'letter_select_screen.dart';
+import 'profile_screen.dart';
 
 /// The app's home page: a motivational header plus one card per practice
 /// category (consonants, numbers, vowels).
@@ -22,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   /// Mastered-character count per category title (empty until loaded).
   Map<String, int> _masteredCounts = const {};
+  int _streak = 0;
 
   @override
   void initState() {
@@ -35,8 +38,12 @@ class _HomeScreenState extends State<HomeScreen> {
         category.title:
             (await ProgressStore.masteredGlyphs(category.letters)).length,
     };
+    final streak = await ActivityStore.currentStreak();
     if (!mounted) return;
-    setState(() => _masteredCounts = counts);
+    setState(() {
+      _masteredCounts = counts;
+      _streak = streak;
+    });
   }
 
   @override
@@ -56,16 +63,33 @@ class _HomeScreenState extends State<HomeScreen> {
               // so this is the permanent home of the instructions.)
               Align(
                 alignment: Alignment.topRight,
-                child: IconButton.filledTonal(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const InstructionsScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.description_outlined),
-                  tooltip: 'How to use',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton.filledTonal(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ProfileScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.workspace_premium_outlined),
+                      tooltip: 'Profile & certificate',
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const InstructionsScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.description_outlined),
+                      tooltip: 'How to use',
+                    ),
+                  ],
                 ),
               ),
               // ---- Header: logo, app name, motivation ----
@@ -96,6 +120,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
+              if (_streak > 0) ...[
+                const SizedBox(height: 16),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '🔥 $_streak-day streak',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 32),
               Text(
                 'What do you want to practice?',

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/reminder_service.dart';
 
 Future<void> main() async {
   // main is async now (we read a preference before the first frame), so
@@ -10,6 +11,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final seenOnboarding = prefs.getBool(seenOnboardingPrefsKey) ?? false;
+  // Re-schedules the daily reminder if it was left enabled from a prior
+  // launch; harmless (and quick) if it's off.
+  await ReminderService.init();
   runApp(OjhaPhatSigonApp(showOnboarding: !seenOnboarding));
 }
 

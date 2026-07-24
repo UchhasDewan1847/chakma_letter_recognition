@@ -1,14 +1,18 @@
+// The plugins {} block must be the first statement in the file — Gradle
+// only allows buildscript {}/pluginManagement {} ahead of it.
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // Must be applied after the Android and Kotlin plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
 def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
     localPropertiesFile.withReader('UTF-8') { reader ->
         localProperties.load(reader)
     }
-}
-
-def flutterRoot = localProperties.getProperty('flutter.sdk')
-if (flutterRoot == null) {
-    throw new GradleException("Flutter SDK not found. Define location with flutter.sdk in the local.properties file.")
 }
 
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
@@ -21,17 +25,18 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
-apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
-apply from: "$flutterRoot/packages/flutter_tools/gradle/flutter.gradle"
-
 android {
     namespace "com.uchhas.ojha_phat_sigon"
-    // Pinned (Flutter 3.10's default is 33); Android 14 = API 34.
-    compileSdkVersion 34
+    // Bumped from 34: flutter_local_notifications/shared_preferences_android
+    // now require compiling against SDK 36 (targetSdkVersion stays as-is —
+    // compileSdk is backward compatible and doesn't change runtime behavior).
+    compileSdkVersion 36
     ndkVersion flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications for scheduled
+        // notifications (the daily reminder) to work back to API 21.
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
@@ -50,8 +55,9 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         // onnxruntime requires Android 5.0+ (API 21); Flutter's default is lower.
-        minSdkVersion 21
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion 34
+        multiDexEnabled true
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
@@ -70,5 +76,9 @@ flutter {
 }
 
 dependencies {
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+    // kotlin-stdlib-jdk7 dropped: it referenced the now-removed root
+    // buildscript's $kotlin_version, and the Kotlin Gradle plugin bundles
+    // its own stdlib automatically under the new plugin setup.
+    // flutter_local_notifications requires >= 2.1.4.
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }

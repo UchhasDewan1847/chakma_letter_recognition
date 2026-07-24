@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/user_name_store.dart';
 import 'home_screen.dart';
 
 /// The shared_preferences key that remembers onboarding was completed.
@@ -23,10 +24,11 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  final _controller = PageController();
+  final _pageController = PageController();
+  final _nameController = TextEditingController();
   int _currentPage = 0;
 
-  static const _pages = [
+  static const _introPages = [
     _WelcomePage(
       title: 'Welcome to Ojha Paath Sigi',
       body: 'Learn to write the Chakma script, one letter at a time.',
@@ -41,7 +43,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     ),
   ];
 
+  // The name page is last so skipping it (via Skip) still lets someone
+  // reach HomeScreen — they can always set a name later from ProfileScreen
+  // before exporting a certificate.
+  List<Widget> get _pages =>
+      [..._introPages, _NamePage(controller: _nameController)];
+
   void _finish() {
+    final name = _nameController.text.trim();
+    if (name.isNotEmpty) UserNameStore.setName(name);
     // Remember the slides were seen so the next launch skips them.
     // Fire-and-forget: no need to hold up navigation for a disk write.
     SharedPreferences.getInstance()
@@ -53,14 +63,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pageController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isLastPage = _currentPage == _pages.length - 1;
+    final pages = _pages;
+    final isLastPage = _currentPage == pages.length - 1;
 
     return Scaffold(
       body: Stack(
@@ -101,16 +113,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 Expanded(
                   child: PageView(
-                    controller: _controller,
+                    controller: _pageController,
                     onPageChanged: (index) =>
                         setState(() => _currentPage = index),
-                    children: _pages,
+                    children: pages,
                   ),
                 ),
                 // Page indicator dots
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(_pages.length, (index) {
+                  children: List.generate(pages.length, (index) {
                     final isActive = index == _currentPage;
                     return AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
@@ -131,7 +143,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     child: FilledButton(
                       onPressed: isLastPage
                           ? _finish
-                          : () => _controller.nextPage(
+                          : () => _pageController.nextPage(
                                 duration: const Duration(milliseconds: 300),
                                 curve: Curves.easeOut,
                               ),
@@ -177,6 +189,56 @@ class _WelcomePage extends StatelessWidget {
             body,
             style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white70),
             textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+}
+
+/// The final onboarding page: an optional name for the mastery certificate.
+/// Left blank here, a name can still be set later from ProfileScreen.
+class _NamePage extends StatelessWidget {
+  const _NamePage({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(
+            'What should we call you?',
+            style: theme.textTheme.headlineMedium
+                ?.copyWith(fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'We\'ll put this on your certificate once you master the '
+            'whole alphabet.',
+            style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white70),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          TextField(
+            controller: controller,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 20),
+            decoration: const InputDecoration(
+              hintText: 'Your name (optional)',
+              hintStyle: TextStyle(color: Colors.white54),
+              enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white54)),
+              focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white)),
+            ),
           ),
           const SizedBox(height: 16),
         ],

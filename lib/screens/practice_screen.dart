@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 
 import '../models/chakma_letter.dart';
 import '../models/letter_category.dart';
+import '../services/activity_store.dart';
+import '../services/certificate_service.dart';
 import '../services/class_label_map.dart';
 import '../services/letter_recognizer.dart';
 import '../services/progress_store.dart';
 import '../widgets/app_background.dart';
 import '../widgets/confetti_burst.dart';
 import '../widgets/drawing_board.dart';
+import 'profile_screen.dart';
 
 /// Three difficulty levels for practicing one character.
 enum PracticeMode {
@@ -64,6 +67,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
   // True while the user holds the target card in Memory mode to peek.
   bool _peeking = false;
 
+  // The next letter in this category, if any — passing today's daily goal
+  // on the current letter unlocks it. Null once this is the last letter.
+  ChakmaLetter? _nextLetter;
+  // Today's progress toward that goal, loaded async; null until read once.
+  DailyGoalProgress? _dailyProgress;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +80,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
       modelAsset: widget.category.modelAsset,
       labelsAsset: widget.category.labelsAsset,
     );
+
+    final letters = widget.category.letters;
+    final index = letters.indexWhere((l) => l.glyph == widget.letter.glyph);
+    if (index >= 0 && index + 1 < letters.length) {
+      _nextLetter = letters[index + 1];
+      ProgressStore.todaysDailyProgress(widget.letter.glyph).then((progress) {
+        if (mounted) setState(() => _dailyProgress = progress);
+      });
+    }
   }
 
   @override
@@ -108,7 +126,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       final predictions = await _recognizer.recognize(image);
       image.dispose();
       if (!mounted) return;
-      _showResult(predictions);
+      await _showResult(predictions);
     } catch (e) {
       _showMessage('Something went wrong while checking: $e');
     } finally {
@@ -116,7 +134,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
-  void _showResult(List<Prediction> predictions) {
+  Future<void> _showResult(List<Prediction> predictions) async {
     final best = predictions.first;
     // The model outputs raw dataset labels ("1-𑄇" or "𑄶"); only a mapped
     // label can count as a correct match.
@@ -127,9 +145,28 @@ class _PracticeScreenState extends State<PracticeScreen> {
     // Count this attempt towards mastery (fire-and-forget disk write),
     // and give a small buzz on success so the win is felt, not just seen.
     ProgressStore.recordAttempt(widget.letter.glyph, matched: isMatch);
+    // Also counts towards today's activity (streak + heatmap on HomeScreen
+    // and ProfileScreen), regardless of whether this check was a match.
+    ActivityStore.recordCheck();
     if (isMatch) {
       HapticFeedback.mediumImpact();
     }
+
+    // Also count it towards today's daily goal, if this letter still gates
+    // one (i.e. there's a next letter and it isn't unlocked yet).
+    var justUnlockedNext = false;
+    if (_nextLetter != null) {
+      justUnlockedNext = await ProgressStore.recordDailyAttempt(
+          widget.letter.glyph,
+          matched: isMatch);
+      final progress = await ProgressStore.todaysDailyProgress(
+          widget.letter.glyph);
+      if (mounted) setState(() => _dailyProgress = progress);
+    }
+    final unlockedLetter = justUnlockedNext ? _nextLetter : null;
+
+    final certificateJustEarned = await CertificateService.checkAndMarkEarned();
+    if (!mounted) return;
 
     // Turn the model's numbers into human words. Raw confidence ("89.2%")
     // means little to a learner, so instead the phrasing is graded on how
@@ -163,7 +200,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
 
     final theme = Theme.of(context);
-    showModalBottomSheet(
+    final sheetClosed = showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -179,6 +216,25 @@ class _PracticeScreenState extends State<PracticeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (unlockedLetter != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '🔓 Daily goal complete — you unlocked '
+                      '"${unlockedLetter.name}"!',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Icon(
                   isMatch ? Icons.celebration : Icons.refresh,
                   size: 56,
@@ -222,6 +278,37 @@ class _PracticeScreenState extends State<PracticeScreen> {
         ],
       ),
     );
+
+    if (certificateJustEarned) {
+      sheetClosed.then((_) {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('🎉 Congratulations!'),
+            content: const Text(
+              'You\'ve mastered the whole Chakma alphabet! Your certificate '
+              'is ready to view and export.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Later'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                  );
+                },
+                child: const Text('View certificate'),
+              ),
+            ],
+          ),
+        );
+      });
+    }
   }
 
   @override
@@ -280,6 +367,21 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     ),
                   ),
                 ),
+                if (_nextLetter != null &&
+                    _dailyProgress != null &&
+                    !_dailyProgress!.met) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Daily goal: ${_dailyProgress!.attempts}/'
+                    '${ProgressStore.dailyGoalAttempts} tries · '
+                    '${_dailyProgress!.matches} correct — need '
+                    '${ProgressStore.dailyGoalMinMatches} to unlock '
+                    '"${_nextLetter!.name}"',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 // Difficulty ladder: trace over a guide, copy the sample,
                 // then write from memory.

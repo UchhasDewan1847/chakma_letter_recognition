@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../models/letter_category.dart';
+import '../services/audio_service.dart';
 import '../services/class_label_map.dart';
 import '../services/letter_recognizer.dart';
 import '../widgets/app_background.dart';
@@ -35,6 +36,7 @@ class _FreeDrawScreenState extends State<FreeDrawScreen> {
   @override
   void initState() {
     super.initState();
+    AudioService.playBackground(BackgroundTrack.writing);
     _recognizer = LetterRecognizer(
       modelAsset: widget.category.modelAsset,
       labelsAsset: widget.category.labelsAsset,
@@ -45,6 +47,7 @@ class _FreeDrawScreenState extends State<FreeDrawScreen> {
   void dispose() {
     _controller.dispose();
     _recognizer.dispose();
+    AudioService.playBackground(BackgroundTrack.flute);
     super.dispose();
   }
 
@@ -76,6 +79,16 @@ class _FreeDrawScreenState extends State<FreeDrawScreen> {
       image.dispose();
       if (!mounted) return;
       setState(() => _predictions = predictions);
+      // No target here to grade a "match" against, so the sound tier
+      // mirrors the same confidence wording shown below it.
+      final probability = predictions.first.probability;
+      if (probability >= 0.75) {
+        AudioService.playResult(ResultSound.success);
+      } else if (probability >= 0.4) {
+        AudioService.playResult(ResultSound.close);
+      } else {
+        AudioService.playResult(ResultSound.fail);
+      }
     } catch (e) {
       _showMessage('Something went wrong while predicting: $e');
     } finally {

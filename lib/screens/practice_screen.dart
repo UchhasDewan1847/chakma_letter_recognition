@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../models/chakma_letter.dart';
 import '../models/letter_category.dart';
 import '../services/activity_store.dart';
+import '../services/audio_service.dart';
 import '../services/certificate_service.dart';
 import '../services/class_label_map.dart';
 import '../services/letter_recognizer.dart';
@@ -76,6 +77,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   @override
   void initState() {
     super.initState();
+    AudioService.playBackground(BackgroundTrack.writing);
     _recognizer = LetterRecognizer(
       modelAsset: widget.category.modelAsset,
       labelsAsset: widget.category.labelsAsset,
@@ -95,6 +97,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
   void dispose() {
     _controller.dispose();
     _recognizer.dispose();
+    // Leaving the writing screen: hand the ambient flute back, same as
+    // Home/Welcome. The next screen's own initState takes over from here if
+    // it wants something else playing (e.g. another PracticeScreen).
+    AudioService.playBackground(BackgroundTrack.flute);
     super.dispose();
   }
 
@@ -184,6 +190,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         detail = 'The app recognised your "${widget.letter.name}". '
             'A little more practice and it will be unmistakable.';
       }
+      AudioService.playResult(ResultSound.success);
     } else {
       final almostThere = predictions
           .any((p) => letterNameForLabel(p.label)?.toLowerCase() == targetName);
@@ -191,11 +198,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
         headline = 'So close!';
         detail = 'It almost matches, but it looks a bit more like another '
             'character. Compare with the sample and try once more.';
+        AudioService.playResult(ResultSound.close);
       } else {
         headline = 'Not close enough yet';
         detail = 'Sorry, the app couldn\'t recognise it as '
             '"${widget.letter.name}". Look at the sample\'s shape again — '
             'you\'ll get it!';
+        AudioService.playResult(ResultSound.fail);
       }
     }
 

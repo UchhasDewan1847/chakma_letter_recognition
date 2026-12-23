@@ -135,11 +135,30 @@ void main() {
     test('pre-existing attempts grandfather a letter as unlocked', () async {
       final khaa = chakmaConsonants[1];
       // Simulates progress recorded before this feature existed: no daily
-      // goal was ever met, but the letter was already practiced.
+      // goal was ever met, but the letter was already practiced — then the
+      // app starts up and runs the one-time migration, same as main() does.
       await ProgressStore.recordAttempt(khaa.glyph, matched: false);
+      await ProgressStore.migrateLegacyUnlocks(chakmaConsonants);
 
       final unlocked = await ProgressStore.unlockedGlyphs(chakmaConsonants);
       expect(unlocked.contains(khaa.glyph), isTrue);
+    });
+
+    test(
+        'a fresh attempt after migration has already run does not unlock '
+        'the next letter', () async {
+      final khaa = chakmaConsonants[1];
+      // The migration has already run (as it would on every real launch,
+      // from main()) and found no pre-existing history.
+      await ProgressStore.migrateLegacyUnlocks(chakmaConsonants);
+
+      // Now the player makes their very first attempt on "kaa" — this must
+      // not instantly unlock "khaa"; only meeting kaa's daily goal should.
+      await ProgressStore.recordAttempt(kaa.glyph, matched: true);
+      await ProgressStore.recordDailyAttempt(kaa.glyph, matched: true);
+
+      final unlocked = await ProgressStore.unlockedGlyphs(chakmaConsonants);
+      expect(unlocked.contains(khaa.glyph), isFalse);
     });
   });
 

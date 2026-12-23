@@ -25,11 +25,18 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Play Store release signing — see android/key.properties (gitignored;
+// never commit it or the .jks it points to).
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace "com.uchhas.ojha_phat_sigon"
     // Bumped from 34: flutter_local_notifications/shared_preferences_android
-    // now require compiling against SDK 36 (targetSdkVersion stays as-is —
-    // compileSdk is backward compatible and doesn't change runtime behavior).
+    // require compiling against SDK 36.
     compileSdkVersion 36
     ndkVersion flutter.ndkVersion
 
@@ -56,17 +63,32 @@ android {
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         // onnxruntime requires Android 5.0+ (API 21); Flutter's default is lower.
         minSdkVersion flutter.minSdkVersion
-        targetSdkVersion 34
+        // Google Play requires new app submissions to target Android 16
+        // (API 36) as of August 31, 2026 — see
+        // https://developer.android.com/google/play/requirements/target-sdk
+        targetSdkVersion 36
         multiDexEnabled true
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
 
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            // Falls back to the debug key only if key.properties is missing
+            // (e.g. a fresh checkout without the upload keystore), so
+            // `flutter run --release` still works for local testing.
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

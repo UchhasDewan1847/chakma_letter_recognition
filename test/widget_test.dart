@@ -13,7 +13,7 @@ void main() {
   testWidgets('First launch starts on the welcome screen', (tester) async {
     await tester.pumpWidget(const OjhaPhatSigonApp(showOnboarding: true));
 
-    expect(find.text('Welcome to Ojha Paath Sigi'), findsOneWidget);
+    expect(find.text('Welcome to ChakmaPen'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
   });
 

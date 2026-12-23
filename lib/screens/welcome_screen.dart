@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/audio_service.dart';
 import '../services/user_name_store.dart';
 import 'home_screen.dart';
 
@@ -28,9 +29,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _nameController = TextEditingController();
   int _currentPage = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    AudioService.playBackground(BackgroundTrack.flute);
+  }
+
   static const _introPages = [
     _WelcomePage(
-      title: 'Welcome to Ojha Paath Sigi',
+      title: 'Welcome to ChakmaPen',
       body: 'Learn to write the Chakma script, one letter at a time.',
     ),
     _WelcomePage(

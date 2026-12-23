@@ -5,7 +5,7 @@
     <!-- Lets the OS re-deliver the scheduled reminder after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="Ojha Paath Sigi"
+        android:label="ChakmaPen"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

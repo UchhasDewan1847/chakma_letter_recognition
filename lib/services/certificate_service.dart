@@ -99,7 +99,7 @@ class CertificateService {
               pw.SizedBox(height: 12),
               pw.Text(
                 'has successfully mastered the Chakma script —\n'
-                'all consonants, vowels, and numbers — in Ojha Paath Sigi.',
+                'all consonants, vowels, and numbers — in ChakmaPen.',
                 textAlign: pw.TextAlign.center,
                 style: const pw.TextStyle(fontSize: 14),
               ),

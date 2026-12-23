@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/letter_category.dart';
 import '../services/activity_store.dart';
+import '../services/audio_service.dart';
 import '../services/progress_store.dart';
 import '../widgets/app_background.dart';
 import 'instructions_screen.dart';
@@ -30,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadProgress();
+    AudioService.playBackground(BackgroundTrack.flute);
   }
 
   Future<void> _loadProgress() async {
@@ -107,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Ojha Paath Sigi',
+                'ChakmaPen',
                 style: theme.textTheme.headlineMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,

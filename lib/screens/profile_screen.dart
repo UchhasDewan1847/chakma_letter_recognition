@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/letter_category.dart';
 import '../services/activity_store.dart';
+import '../services/audio_service.dart';
 import '../services/certificate_service.dart';
 import '../services/progress_store.dart';
 import '../services/reminder_service.dart';
@@ -32,6 +33,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<DateTime, int> _recentActivity = const {};
   bool _reminderEnabled = false;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 19, minute: 0);
+  bool _audioMuted = false;
   bool _loaded = false;
 
   @override
@@ -66,8 +68,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _recentActivity = activity;
       _reminderEnabled = reminderEnabled;
       _reminderTime = reminderTime;
+      _audioMuted = AudioService.isMuted;
       _loaded = true;
     });
+  }
+
+  Future<void> _toggleAudio(bool muted) async {
+    await AudioService.setMuted(muted);
+    if (mounted) setState(() => _audioMuted = muted);
   }
 
   Future<void> _saveName() async {
@@ -193,6 +201,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         value: _reminderEnabled,
                         onChanged: _toggleReminder,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      elevation: 0,
+                      color: theme.colorScheme.surfaceVariant,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      child: SwitchListTile(
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 20),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20)),
+                        title: const Text('Background music & sounds'),
+                        subtitle: Text(
+                          _audioMuted
+                              ? 'Muted'
+                              : 'Plays softly while you browse and practice.',
+                        ),
+                        value: !_audioMuted,
+                        onChanged: (enabled) => _toggleAudio(!enabled),
                       ),
                     ),
                     const SizedBox(height: 24),

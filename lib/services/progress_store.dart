@@ -58,6 +58,9 @@ class ProgressStore {
       'progress_daily_matches_$glyph';
   static String _dailyGoalMetKey(String glyph) =>
       'progress_daily_goal_met_$glyph';
+  static String _legacyUnlockedKey(String glyph) =>
+      'progress_legacy_unlocked_$glyph';
+  static const _legacyMigrationDoneKey = 'progress_legacy_unlock_migration_done';
 
   static String _today(DateTime Function() now) {
     final date = now();
@@ -167,19 +170,40 @@ class ProgressStore {
     );
   }
 
+  /// One-time migration for installs that already had practice history
+  /// before this progression-lock feature shipped: snapshots which glyphs
+  /// already had attempts recorded, so pre-existing progress doesn't
+  /// suddenly look locked. Must run once at app startup (see `main.dart`),
+  /// before [unlockedGlyphs] is ever evaluated — every call after the first
+  /// is a no-op. Deliberately a one-time snapshot rather than a live check:
+  /// checking the live attempts counter would grandfather in every brand
+  /// new attempt too (the very bug this migration replaced), since
+  /// [recordAttempt] bumps that same counter on every Check tap.
+  static Future<void> migrateLegacyUnlocks(List<ChakmaLetter> allLetters) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_legacyMigrationDoneKey) ?? false) return;
+    for (final letter in allLetters) {
+      if ((prefs.getInt(_attemptsKey(letter.glyph)) ?? 0) > 0) {
+        await prefs.setBool(_legacyUnlockedKey(letter.glyph), true);
+      }
+    }
+    await prefs.setBool(_legacyMigrationDoneKey, true);
+  }
+
   /// The subset of [letters] currently unlocked: the first letter always
   /// is; a later letter unlocks once the one before it in the list has met
   /// its daily goal.
   ///
   /// Grandfather clause: a letter also counts as unlocked if it (or the one
-  /// before it) already has attempts recorded — this feature shipped after
-  /// the app was already in use with free navigation, so pre-existing
-  /// progress must not suddenly look locked.
+  /// before it) already had attempts recorded as of [migrateLegacyUnlocks]'s
+  /// one-time snapshot — this feature shipped after the app was already in
+  /// use with free navigation, so pre-existing progress must not suddenly
+  /// look locked.
   static Future<Set<String>> unlockedGlyphs(
       List<ChakmaLetter> letters) async {
     final prefs = await SharedPreferences.getInstance();
-    bool everAttempted(String glyph) =>
-        (prefs.getInt(_attemptsKey(glyph)) ?? 0) > 0;
+    bool legacyUnlocked(String glyph) =>
+        prefs.getBool(_legacyUnlockedKey(glyph)) ?? false;
     bool goalMet(String glyph) =>
         prefs.getBool(_dailyGoalMetKey(glyph)) ?? false;
 
@@ -188,8 +212,8 @@ class ProgressStore {
       final glyph = letters[i].glyph;
       final isUnlocked = i == 0 ||
           goalMet(letters[i - 1].glyph) ||
-          everAttempted(letters[i - 1].glyph) ||
-          everAttempted(glyph);
+          legacyUnlocked(letters[i - 1].glyph) ||
+          legacyUnlocked(glyph);
       if (isUnlocked) unlocked.add(glyph);
     }
     return unlocked;

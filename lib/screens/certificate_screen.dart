@@ -29,7 +29,7 @@ class CertificateScreen extends StatelessWidget {
             allowSharing: true,
             canChangePageFormat: false,
             canChangeOrientation: false,
-            pdfFileName: 'ojha-paath-sigi-certificate.pdf',
+            pdfFileName: 'chakmapen-certificate.pdf',
           ),
         ),
       ),

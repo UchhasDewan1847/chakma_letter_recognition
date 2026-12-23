@@ -1,12 +1,15 @@
-# Launcher icon config — regenerate with: dart run flutter_launcher_icons
-# Sources are derived from assets/images/logo/logo-1rst.png (square-cropped).
+# Launcher icon config — regenerate with: flutter pub run flutter_launcher_icons
+# Sources: the Chakma "kaa" glyph (𑄇, U+11107) in brand teal, generated from
+# assets/fonts/NotoSansChakma-Regular.ttf — see the generation snippet in the
+# commit that replaced the old photographic logo, if it needs regenerating.
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/images/logo/app_icon.png
-  # Android 8+ adaptive icon: white background, emblem shrunk into the
-  # safe zone so round/squircle masks don't clip it.
-  adaptive_icon_background: "#FFFFFF"
+  # Android 8+ adaptive icon: cream parchment background (matches the app's
+  # heritage theme), emblem shrunk into the safe zone so round/squircle masks
+  # don't clip it.
+  adaptive_icon_background: "#FBF3E7"
   adaptive_icon_foreground: assets/images/logo/app_icon_foreground.png
   # iOS rejects icons with an alpha channel.
   remove_alpha_ios: true

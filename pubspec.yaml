@@ -49,6 +49,8 @@ dependencies:
   # local wall-clock time even in half-hour-offset zones (e.g. Asia/Dhaka's
   # neighbours) — flutter_local_notifications' zonedSchedule needs it.
   flutter_timezone: ^5.1.0
+  # Background music loop + one-shot result sound effects.
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -78,6 +80,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/logo/
+    - assets/audio/
     - assets/letters/
     - assets/models/
     - assets/class_labels_consonents.json

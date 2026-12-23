@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models/letter_category.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/audio_service.dart';
+import 'services/progress_store.dart';
 import 'services/reminder_service.dart';
 
 Future<void> main() async {
@@ -11,9 +14,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final seenOnboarding = prefs.getBool(seenOnboardingPrefsKey) ?? false;
+  // One-time snapshot of pre-existing practice history, so the
+  // progression-lock gate doesn't suddenly lock letters players already
+  // reached before the gate existed. Must happen before any screen calls
+  // ProgressStore.unlockedGlyphs.
+  await ProgressStore.migrateLegacyUnlocks([
+    for (final category in practiceCategories) ...category.letters,
+  ]);
   // Re-schedules the daily reminder if it was left enabled from a prior
   // launch; harmless (and quick) if it's off.
   await ReminderService.init();
+  await AudioService.init();
   runApp(OjhaPhatSigonApp(showOnboarding: !seenOnboarding));
 }
 
@@ -34,7 +45,7 @@ class OjhaPhatSigonApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'Ojha Paath Sigi',
+      title: 'ChakmaPen',
       debugShowCheckedModeBanner: false,
       // fontFamilyFallback: Latin text keeps the default font; only
       // characters it lacks (the Chakma block) fall through to the bundled
